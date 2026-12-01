@@ -1,6 +1,7 @@
 (ns swarmpit.http
   (:require [cheshire.core :refer [parse-string parse-stream generate-string]]
             [clj-http.client :as http]
+            [clojure.string :as str]
             [taoensso.encore :as enc]
             [taoensso.timbre :refer [error debug]]
             [swarmpit.log :refer [pretty-print pretty-print-ex]])
@@ -58,13 +59,18 @@
     (catch Exception _
       response-data)))
 
+;; Credentials in a url (http://user:pass@host) must never reach the logs.
+(defn- redact-url
+  [url]
+  (some-> url (str/replace #"(?<=//)[^/@]+@" "***@")))
+
 (defn- log-success [{:keys [method url options scope] :as request} res]
   (let [request-headers (:headers options)
         request-body (:body options)]
     (debug
       (str
         "Request execution OK! Scope: " scope
-        enc/system-newline "|> " (name method) " " url
+        enc/system-newline "|> " (name method) " " (redact-url url)
         enc/system-newline "|> Headers: " (pretty-print request-headers)
         enc/system-newline "|> Payload: " (pretty-print request-body)
         enc/system-newline "|< Response: "  (pretty-print res)))))
@@ -75,7 +81,7 @@
     (error
       (str
         "Request execution failed! Scope: " scope
-        enc/system-newline "|> " (name method) " " url
+        enc/system-newline "|> " (name method) " " (redact-url url)
         enc/system-newline "|> Headers: " (pretty-print request-headers)
         enc/system-newline "|> Payload: " (pretty-print request-body)
         enc/system-newline "|< Message: " (.getMessage ex)
@@ -97,7 +103,7 @@
                                  (debug
                                    (str
                                      "Request returned expected status " status ". Scope: " scope
-                                     enc/system-newline "|> " (name method) " " url))
+                                     enc/system-newline "|> " (name method) " " (redact-url url)))
                                  (log-error request ex))))]
     (try
       (let [response (with-timeout timeout (request-method url request-options))

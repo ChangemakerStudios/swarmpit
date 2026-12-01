@@ -18,6 +18,28 @@ Default is `5000`.
 Swarmpit database (CouchDB) url. 
 Default is `http://localhost:5984`.
 
+## `SWARMPIT_DB_USER`, `SWARMPIT_DB_PASSWORD`, `SWARMPIT_DB_PASSWORD_SECRET`
+CouchDB credentials, sent as basic auth on every database request. CouchDB 3 refuses unauthenticated requests, so these are required from 3.0 on; leave them unset for CouchDB 2.x.
+
+Give the password either directly in `SWARMPIT_DB_PASSWORD` or as the name of a docker secret in `SWARMPIT_DB_PASSWORD_SECRET`, read from `/run/secrets/<name>`. The direct value wins if both are set. Don't put credentials in `SWARMPIT_DB`: that url is written to the log whenever a database request fails (credentials in a logged url are masked, but basic auth keeps them out entirely).
+
+```yaml
+app:
+  environment:
+    - SWARMPIT_DB=http://db:5984
+    - SWARMPIT_DB_USER=admin
+    - SWARMPIT_DB_PASSWORD_SECRET=couchdb_password
+  secrets:
+    - couchdb_password
+db:
+  image: couchdb:3
+  environment:
+    - COUCHDB_USER=admin
+    - COUCHDB_PASSWORD=<same password>
+```
+
+Defaults are `nil` (no credentials).
+
 ## `SWARMPIT_INFLUXDB`
 Swarmpit statistics database (InfluxDB) url. If `nil` statistics are disabled. 
 Default is `nil`.
