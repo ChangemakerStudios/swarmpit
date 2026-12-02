@@ -59,10 +59,13 @@
     (catch Exception _
       response-data)))
 
-;; Credentials in a url (http://user:pass@host) must never reach the logs.
+;; Credentials in a url (http://user:pass@host) must never reach the logs. An
+;; unencoded / in the password (http://u:1/secret@db) reads like host:port/path,
+;; so anything shaped user:... up to the first @ is masked too, at the cost of
+;; also masking a host:port url whose path holds an @.
 (defn- redact-url
   [url]
-  (some-> url (str/replace #"(?<=//)[^/@]+@" "***@")))
+  (some-> url (str/replace #"(?<=//)(?:[^/?#@:]*:[^?#@]*|[^/?#@]*)@" "***@")))
 
 (defn- log-success [{:keys [method url options scope] :as request} res]
   (let [request-headers (:headers options)

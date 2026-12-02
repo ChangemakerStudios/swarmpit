@@ -22,7 +22,18 @@
       (is (= "http://***@db:5984/swarmpit" (redact "http://admin:s3cret@db:5984/swarmpit"))))
     (testing "leaves a plain url alone"
       (is (= "http://db:5984/swarmpit" (redact "http://db:5984/swarmpit"))))
-    (testing "an @ in the path is not mistaken for credentials"
-      (is (= "http://db:5984/swarmpit/a@b" (redact "http://db:5984/swarmpit/a@b"))))
+    (testing "a password with an unencoded slash is still masked"
+      (is (= "http://***@db" (redact "http://127.0.0.1:1/secret@db")))
+      (is (= "http://***@db:5984/swarmpit" (redact "http://admin:pa/ss@db:5984/swarmpit"))))
+    (testing "user without password is masked"
+      (is (= "http://***@db:5984" (redact "http://admin@db:5984"))))
+    (testing "an @ in the path after a plain host is left alone"
+      (is (= "http://localhost/v1.44/distribution/repo:tag@sha256:abc/json"
+             (redact "http://localhost/v1.44/distribution/repo:tag@sha256:abc/json")))
+      (is (= "http://db/swarmpit/a@b" (redact "http://db/swarmpit/a@b"))))
+    (testing "an @ in the query string is left alone"
+      (is (= "http://influx:8086/query?q=a@b" (redact "http://influx:8086/query?q=a@b"))))
+    (testing "an @ in a host:port path is masked, erring on the safe side"
+      (is (= "http://***@b" (redact "http://db:5984/swarmpit/a@b"))))
     (testing "nil stays nil"
       (is (nil? (redact nil))))))
