@@ -18,6 +18,7 @@
             [swarmpit.routes :as routes]
             [clojure.contrib.humanize :as humanize]
             [clojure.contrib.inflect :as inflect]
+            [clojure.string :as str]
             [sablono.core :refer-macros [html]]
             [rum.core :as rum]))
 
@@ -51,6 +52,16 @@
     {:state      [:loading?]
      :on-success (fn [{:keys [response]}]
                    (state/update-value [:node] response state/form-value-cursor))}))
+
+(defn- node-host-handler
+  [node-id]
+  (ajax/get
+    (routes/path-for-backend :node-host {:id node-id})
+    {:on-success (fn [{:keys [response]}]
+                   (state/update-value [:host] response state/form-value-cursor))
+     :on-error   (fn [{:keys [response]}]
+                   (state/update-value [:host] {:unavailable (or (:error response) "Host details unavailable")}
+                                       state/form-value-cursor))}))
 
 (defn- delete-node-handler
   [node-id]
@@ -176,8 +187,73 @@
     (form/item-main "Name" (:nodeName node))
     (form/item-main "Address" (:address node))
     (form/item-main "Engine" (:engine node))
-    (form/item-main "OS" (:os node))
+    (form/item-main "OS" (or (get-in node [:host :os]) (:os node)))
+    (when-let [kernel (get-in node [:host :kernel])]
+      (form/item-main "Kernel" kernel))
     (form/item-main "Arch" (:arch node))))
+
+(defn- render-uptime
+  [seconds]
+  (let [days (quot seconds 86400)
+        hours (quot (rem seconds 86400) 3600)
+        minutes (quot (rem seconds 3600) 60)]
+    (cond
+      (pos? days) (str days (if (= 1 days) " day, " " days, ") hours " h")
+      (pos? hours) (str hours " h " minutes " min")
+      :else (str minutes " min"))))
+
+(defn- render-containers
+  [{:keys [running paused stopped]}]
+  (->> [[running "running"] [paused "paused"] [stopped "stopped"]]
+       (filter (fn [[n label]] (or (= "running" label) (pos? n))))
+       (map (fn [[n label]] (str n " " label)))
+       (str/join " · ")))
+
+(defn- render-clock
+  "Local time in the node's UTC offset. Request latency is in the skew, so only a
+   few seconds of it means much."
+  [{:keys [localTime utcOffset clockOffset]}]
+  (if-not localTime
+    "unknown"
+    (let [zone (if (= "Z" utcOffset) "UTC" (str "UTC" utcOffset))
+          skewed? (and clockOffset (<= 2 (js/Math.abs clockOffset)))]
+      (html
+        [:span.Swarmpit-tag-host
+         (str localTime " (" zone ")")
+         (if skewed?
+           [:span.Swarmpit-tag.Swarmpit-tag-warning
+            {:title (str "Clock is " (js/Math.round (js/Math.abs clockOffset)) " s "
+                         (if (pos? clockOffset) "ahead of" "behind") " swarmpit's. "
+                         "Clock skew breaks TLS and can drop a node out of the swarm.")}
+            (str (js/Math.round (js/Math.abs clockOffset)) " s " (if (pos? clockOffset) "ahead" "behind"))]
+           [:span.Swarmpit-muted "in sync"])]))))
+
+(rum/defc form-host < rum/static [host]
+  (comp/card
+    {:className "Swarmpit-card"}
+    (comp/card-header
+      {:className "Swarmpit-form-card-header"
+       :title     (comp/typography {:variant "h6"} "Host")})
+    (cond
+      (nil? host)
+      (comp/card-content {} (html [:div.Swarmpit-muted "Loading host details…"]))
+
+      (:unavailable host)
+      (comp/card-content {} (html [:div.Swarmpit-muted (:unavailable host)]))
+
+      :else
+      (html
+        [:div
+         (form/item-main "Uptime" (if (:uptime host) (render-uptime (:uptime host)) "unknown") false)
+         (form/item-main "Containers" (render-containers (:containers host)))
+         (form/item-main "Images" (str (:images host)))
+         (form/item-main "Clock" (render-clock host))
+         (form/item-main "Storage" (:storageDriver host))
+         (form/item-main "Docker root" (:rootDir host))
+         (form/item-main "Cgroup" (str (:cgroupDriver host) " · v" (:cgroupVersion host)))
+         (form/item-main "Runtime" (:runtime host))
+         (form/item-main "Logging" (:loggingDriver host))
+         (form/item-main "Live restore" (if (:liveRestore host) "on" "off"))]))))
 
 (def render-labels-metadata
   {:primary   (fn [item] (:name item))
@@ -254,6 +330,7 @@
     (fn [{{:keys [id]} :params}]
       (init-form-state)
       (node-handler id)
+      (node-host-handler id)
       (node-tasks-handler id)
       (me-handler id))))
 
@@ -262,6 +339,12 @@
     {:item true
      :xs   12}
     (form-general node pinned?)))
+
+(defn form-host-grid [host]
+  (comp/grid
+    {:item true
+     :xs   12}
+    (form-host host)))
 
 (defn form-plugins-grid [networks volumes]
   (comp/grid
@@ -281,7 +364,7 @@
      :xs   12}
     (form-tasks tasks)))
 
-(rum/defc form-info < rum/static [id {:keys [node tasks]} pinned?]
+(rum/defc form-info < rum/static [id {:keys [node tasks host]} pinned?]
   (comp/mui
     (html
       [:div.Swarmpit-form
@@ -312,7 +395,8 @@
               (comp/grid
                 {:container true
                  :spacing   2}
-                (form-general-grid node pinned?)
+                (form-general-grid (assoc node :host host) pinned?)
+                (form-host-grid host)
                 (form-plugins-grid
                   (->> node :plugins :networks)
                   (->> node :plugins :volumes))
@@ -340,7 +424,8 @@
                 (if (storage/admin?)
                   (form-actions id pinned?)
                   [(form-pin-action id pinned? false)])))
-            (form-general-grid node pinned?)
+            (form-general-grid (assoc node :host host) pinned?)
+            (form-host-grid host)
             (form-task-grid tasks)
             (form-plugins-grid
               (->> node :plugins :networks)

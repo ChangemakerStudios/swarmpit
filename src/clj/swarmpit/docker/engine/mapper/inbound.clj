@@ -93,6 +93,42 @@
       :plugins (->plugins node)
       :leader (get-in node [:ManagerStatus :Leader]))))
 
+(defn- node-clock
+  "The daemon reports its time in the host's local offset, which is as close to
+   a time zone as /info gets. The offset to our clock includes request latency."
+  [system-time]
+  (try
+    (let [t (java.time.OffsetDateTime/parse system-time)]
+      {:clockOffset (/ (.toMillis (java.time.Duration/between (java.time.Instant/now) (.toInstant t))) 1000.0)
+       :localTime   (.format t (java.time.format.DateTimeFormatter/ofPattern "yyyy-MM-dd HH:mm"))
+       :utcOffset   (.getId (.getOffset t))})
+    (catch Exception _ nil)))
+
+(defn ->node-host
+  "Engine /info (or the agent's slice of it) -> host details."
+  [info uptime]
+  (merge
+    {:os            (:OperatingSystem info)
+     :osVersion     (:OSVersion info)
+     :kernel        (:KernelVersion info)
+     :containers    {:total   (:Containers info)
+                     :running (:ContainersRunning info)
+                     :paused  (:ContainersPaused info)
+                     :stopped (:ContainersStopped info)}
+     :images        (:Images info)
+     :storageDriver (:Driver info)
+     :rootDir       (:DockerRootDir info)
+     :cgroupDriver  (:CgroupDriver info)
+     :cgroupVersion (:CgroupVersion info)
+     :runtime       (:DefaultRuntime info)
+     :loggingDriver (:LoggingDriver info)
+     :liveRestore   (:LiveRestoreEnabled info)
+     :uptime        (when (and uptime (pos? uptime)) (long uptime))
+     :clockOffset   nil
+     :localTime     nil
+     :utcOffset     nil}
+    (some-> (:SystemTime info) (node-clock))))
+
 (defn ->nodes
   [nodes]
   (->> nodes

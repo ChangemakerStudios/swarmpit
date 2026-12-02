@@ -32,6 +32,16 @@
                 :quiet-statuses #{404}})
       :body))
 
+(defn host
+  "The node's host details, a curated slice of the engine's /info (agent 2.3.3+)."
+  [agent-url]
+  (-> (execute {:method         :GET
+                :api            "/info"
+                :url            agent-url
+                :timeout        12000
+                :quiet-statuses #{404}})
+      :body))
+
 (defn logs
   [agent-url container-id since]
   (when (not-empty container-id)

@@ -384,6 +384,27 @@
    (ds/opt :tasks) number?
    :leader       boolean?})
 
+(def node-host
+  {:os            string?
+   :osVersion     string?
+   :kernel        string?
+   :containers    {:total   number?
+                   :running number?
+                   :paused  number?
+                   :stopped number?}
+   :images        number?
+   :storageDriver string?
+   :rootDir       string?
+   :cgroupDriver  string?
+   :cgroupVersion string?
+   :runtime       string?
+   :loggingDriver string?
+   :liveRestore   boolean?
+   :clockOffset   (ds/maybe number?)
+   :localTime     (ds/maybe string?)
+   :utcOffset     (ds/maybe string?)
+   :uptime        (ds/maybe number?)})
+
 (def node-update
   {:nodeName     string?
    :version      number?
