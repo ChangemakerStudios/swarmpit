@@ -1362,6 +1362,26 @@
       (node-stats)
       (assoc :tasks (get (running-tasks-by-node) node-id 0))))
 
+(defn node-host
+  "Host details come from the node's own daemon: through its agent, or this
+   node's socket when the agent is missing or predates GET /info (no uptime then)."
+  [node-id]
+  (let [agent-url (get (agent-urls) node-id)
+        from-agent (when agent-url
+                     (try
+                       (sac/host agent-url)
+                       (catch Exception e
+                         (when-not (= 404 (:status (ex-data e)))
+                           (log/warn "Host details of node" node-id "unavailable:" (.getMessage e)))
+                         nil)))]
+    (cond
+      from-agent (dmi/->node-host from-agent (:Uptime from-agent))
+      (= node-id (self-node-id)) (dmi/->node-host (dc/info) nil)
+      :else (throw (ex-info "Node error: host details unavailable"
+                            {:status 404
+                             :type   :api
+                             :body   {:error "Host details need swarmpit agent 2.3.3+ running on this node"}})))))
+
 (defn update-node
   [node]
   (dc/update-node (:id node)

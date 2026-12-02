@@ -449,6 +449,11 @@
   (->> (api/node-tasks (:id path))
        (resp-ok)))
 
+(defn node-host
+  [{{:keys [path]} :parameters}]
+  (->> (api/node-host (:id path))
+       (resp-ok)))
+
 ;; Dashboard
 
 (defn dashboard-pin

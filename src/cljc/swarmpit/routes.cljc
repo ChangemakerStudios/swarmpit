@@ -664,6 +664,17 @@
                  :responses {200 {:body        [spec/task]
                                   :description "Success"}}
                  #?@(:clj [:handler handler/node-tasks]))}]
+    ["/nodes/:id/host"
+     {:name    :node-host
+      :swagger {:tags ["node"]}
+      :get     (array-map
+                 :summary "Node host details"
+                 :description "OS, kernel, containers, storage and cgroup setup, clock and uptime, from the node's own daemon via its agent"
+                 :parameters {:header {:authorization string?}
+                              :path   {:id string?}}
+                 :responses {200 {:body        spec/node-host
+                                  :description "Success"}}
+                 #?@(:clj [:handler handler/node-host]))}]
     ["/nodes/:id/dashboard"
      {:name    :node-dashboard
       :swagger {:tags ["node"]}
