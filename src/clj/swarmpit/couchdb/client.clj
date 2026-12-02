@@ -2,14 +2,24 @@
   (:require [swarmpit.http :refer :all]
             [cheshire.core :refer [generate-string]]
             [swarmpit.config :refer [config]]
+            [swarmpit.docker.secret :as secret]
             [clojure.string :as str]))
+
+;; CouchDB 3 has no admin party: without these every request is refused.
+;; Sent as basic auth rather than in SWARMPIT_DB, whose url is logged on errors.
+(defn- auth
+  []
+  (when-let [user (config :db-user)]
+    {:basic-auth [user (or (config :db-password)
+                           (some-> (config :db-password-secret) (secret/get))
+                           "")]}))
 
 (defn- execute
   [{:keys [method api options]}]
   (let [url (str (config :db-url) api)]
     (execute-in-scope {:method  method
                        :url     url
-                       :options options
+                       :options (merge (auth) options)
                        :scope   "DB"})))
 
 (defn get-doc

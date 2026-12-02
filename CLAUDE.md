@@ -126,6 +126,7 @@ see `doc/configuration.md`. commonly touched:
 - `SWARMPIT_DOCKER_SOCK` — `/var/run/docker.sock` or `http://host:2375`
 - `SWARMPIT_DOCKER_HTTP_TIMEOUT` — ms, default 5000
 - `SWARMPIT_DB` — couchdb url
+- `SWARMPIT_DB_USER` / `SWARMPIT_DB_PASSWORD` / `SWARMPIT_DB_PASSWORD_SECRET` — couchdb basic auth, required for couchdb 3 (no admin party); the secret variant names a file under `/run/secrets`
 - `SWARMPIT_INFLUXDB` — stats url; nil disables stats (v2 incompatible — use 1.x)
 - `SWARMPIT_AGENT_URL` — static agent address, otherwise discovered dynamically; dev-only
 - `SWARMPIT_WORK_DIR` — temp dir, default `/tmp`
